@@ -24,6 +24,7 @@ export interface Settings {
   id: 'settings';
   userId: string;
   userName: string;
+  lastName: string; // Nachname für die PDF-Spesenabrechnung
   allowanceCents: number; // Spesen pro Tag
   allowanceMinHours: number; // ab so vielen Stunden (Beginn bis Ende) gibt es Spesen
 }
@@ -31,6 +32,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Omit<Settings, 'userId'> = {
   id: 'settings',
   userName: '',
-  allowanceCents: 1400,
+  lastName: '',
+  allowanceCents: 1200,
   allowanceMinHours: 8,
 };

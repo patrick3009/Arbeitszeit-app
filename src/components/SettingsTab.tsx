@@ -7,6 +7,7 @@ import { shareOrDownload } from '../lib/share';
 export function SettingsTab() {
   const [loaded, setLoaded] = useState(false);
   const [name, setName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [rate, setRate] = useState('');
   const [minH, setMinH] = useState('');
   const [msg, setMsg] = useState('');
@@ -14,6 +15,7 @@ export function SettingsTab() {
   useEffect(() => {
     getSettings().then((s) => {
       setName(s.userName);
+      setLastName(s.lastName);
       setRate((s.allowanceCents / 100).toFixed(2).replace('.', ','));
       setMinH(String(s.allowanceMinHours).replace('.', ','));
       setLoaded(true);
@@ -29,7 +31,7 @@ export function SettingsTab() {
       setMsg('Bitte gültige Zahlen eingeben.');
       return;
     }
-    await saveSettings({ userName: name.trim(), allowanceCents: cents, allowanceMinHours: hours });
+    await saveSettings({ userName: name.trim(), lastName: lastName.trim(), allowanceCents: cents, allowanceMinHours: hours });
     setMsg('Gespeichert.');
   }
 
@@ -38,8 +40,12 @@ export function SettingsTab() {
       <form className="card form" onSubmit={save}>
         <h2>Einstellungen</h2>
         <label className="field">
-          <span>Dein Name (steht im Export)</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} />
+          <span>Dein Name (steht in der Excel-Datei)</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+        </label>
+        <label className="field">
+          <span>Nachname (für die PDF-Spesenabrechnung)</span>
+          <input value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" />
         </label>
         <div className="row">
           <label className="field">

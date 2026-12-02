@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { formatDateDE, formatDuration, formatEuro, monthRange, parseEuro, qualifiesForAllowance, summarizeDays, weekdayDE } from '../lib/calc';
 import { buildWorkbook, exportFileName } from '../lib/export';
+import { buildPdf } from '../lib/pdf';
 import { getSettings, listWork, saveSettings } from '../lib/repo';
 import { shareOrDownload } from '../lib/share';
 import { currentYM, shiftYM, ymLabel } from './MonthPicker';
@@ -18,9 +19,11 @@ export function ExportTab() {
   const [busy, setBusy] = useState(false);
   const settings = useLiveQuery(getSettings, []);
   const [rate, setRate] = useState('');
+  const [lastName, setLastName] = useState<string | null>(null);
   useEffect(() => {
     if (settings && rate === '') setRate((settings.allowanceCents / 100).toFixed(2).replace('.', ','));
-  }, [settings, rate]);
+    if (settings && lastName === null) setLastName(settings.lastName);
+  }, [settings, rate, lastName]);
 
   const work = useLiveQuery(() => listWork(range.from, range.to), [range.from, range.to]);
   const days = work ? summarizeDays(work) : [];
@@ -29,18 +32,24 @@ export function ExportTab() {
   const rateCents = parseEuro(rate);
   const running = work ? work.length - days.reduce((s, d) => s + d.entries.length, 0) : 0;
 
-  async function doExport() {
+  async function doExport(kind: 'xlsx' | 'pdf') {
     if (!work || !settings || rateCents === null) return;
+    const name = (lastName ?? '').trim();
+    if (kind === 'pdf' && !name) {
+      setStatus('Bitte zuerst deinen Nachnamen eintragen.');
+      return;
+    }
     setBusy(true);
     setStatus('');
     try {
-      await saveSettings({ allowanceCents: rateCents });
-      const buf = await buildWorkbook({
-        userName: settings.userName, from: range.from, to: range.to, work,
-        allowanceCents: rateCents, allowanceMinHours: minH,
-      });
-      const res = await shareOrDownload(buf, exportFileName(settings.userName, range.from, range.to));
-      setStatus(res === 'downloaded' ? 'Die Excel-Datei wurde heruntergeladen.' : res === 'shared' ? 'Excel-Datei geteilt.' : '');
+      await saveSettings({ allowanceCents: rateCents, lastName: name });
+      const common = { from: range.from, to: range.to, work, allowanceCents: rateCents, allowanceMinHours: minH };
+      const res =
+        kind === 'xlsx'
+          ? await shareOrDownload(await buildWorkbook({ ...common, userName: settings.userName || name }), exportFileName(settings.userName || name, range.from, range.to))
+          : await shareOrDownload(await buildPdf({ ...common, lastName: name }), exportFileName(name, range.from, range.to, 'pdf').replace('Arbeitszeit_Spesen', 'Spesenabrechnung'), 'application/pdf');
+      const label = kind === 'xlsx' ? 'Excel-Datei' : 'PDF';
+      setStatus(res === 'downloaded' ? `${label} wurde heruntergeladen.` : res === 'shared' ? `${label} geteilt.` : '');
     } catch (e) {
       setStatus('Export fehlgeschlagen: ' + (e as Error).message);
     } finally {
@@ -85,7 +94,7 @@ export function ExportTab() {
           <span>Spesen pro Tag in € (ab {minH} Stunden)</span>
           <input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
         </label>
-        {rateCents === null && <p className="error">Bitte einen gültigen Betrag eingeben, z.B. 14,00.</p>}
+        {rateCents === null && <p className="error">Bitte einen gültigen Betrag eingeben, z.B. 12,00.</p>}
         <ul className="allow-list">
           {allowDays.map((d) => (
             <li key={d.date}>
@@ -101,12 +110,19 @@ export function ExportTab() {
         </div>
       </div>
 
+      <div className="card">
+        <label className="field">
+          <span>Nachname (steht oben auf der Spesenabrechnung)</span>
+          <input value={lastName ?? ''} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" />
+        </label>
+      </div>
+
       {running > 0 && <p className="hint">Ein noch laufender Tag wird erst nach „Feierabend“ exportiert.</p>}
-      <button className="btn btn-primary wide" onClick={doExport} disabled={busy || !work || rateCents === null || range.from > range.to}>
-        {busy ? 'Wird erstellt …' : 'Als Excel-Datei exportieren'}
+      <button className="btn btn-primary wide" onClick={() => doExport('pdf')} disabled={busy || !work || rateCents === null || range.from > range.to}>
+        {busy ? 'Wird erstellt …' : 'Spesenabrechnung als PDF'}
       </button>
-      <button className="btn btn-secondary wide" disabled title="Kommt, sobald die Vorlage da ist">
-        Als PDF exportieren (folgt)
+      <button className="btn btn-primary wide" onClick={() => doExport('xlsx')} disabled={busy || !work || rateCents === null || range.from > range.to}>
+        {busy ? 'Wird erstellt …' : 'Als Excel-Datei exportieren'}
       </button>
       {status && <p className="hint">{status}</p>}
     </>

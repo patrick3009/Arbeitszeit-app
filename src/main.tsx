@@ -13,7 +13,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
     // Excel-Bibliothek vorladen, damit der Export auch offline klappt
-    setTimeout(() => import('exceljs'), 3000)
+    setTimeout(() => { import('exceljs'); import('jspdf') }, 3000)
   })
 }
 
