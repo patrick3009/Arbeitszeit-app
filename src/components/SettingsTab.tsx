@@ -1,0 +1,90 @@
+import { useEffect, useState } from 'react';
+import { createBackup, restoreBackup } from '../lib/backup';
+import { parseEuro, parseNumberDE, todayISO } from '../lib/calc';
+import { getSettings, saveSettings } from '../lib/repo';
+import { shareOrDownload } from '../lib/share';
+
+export function SettingsTab() {
+  const [loaded, setLoaded] = useState(false);
+  const [name, setName] = useState('');
+  const [rate, setRate] = useState('');
+  const [minH, setMinH] = useState('');
+  const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    getSettings().then((s) => {
+      setName(s.userName);
+      setRate((s.allowanceCents / 100).toFixed(2).replace('.', ','));
+      setMinH(String(s.allowanceMinHours).replace('.', ','));
+      setLoaded(true);
+    });
+  }, []);
+  if (!loaded) return null;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const cents = parseEuro(rate);
+    const hours = parseNumberDE(minH);
+    if (cents === null || hours === null) {
+      setMsg('Bitte gültige Zahlen eingeben.');
+      return;
+    }
+    await saveSettings({ userName: name.trim(), allowanceCents: cents, allowanceMinHours: hours });
+    setMsg('Gespeichert.');
+  }
+
+  return (
+    <>
+      <form className="card form" onSubmit={save}>
+        <h2>Einstellungen</h2>
+        <label className="field">
+          <span>Dein Name (steht im Export)</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <div className="row">
+          <label className="field">
+            <span>Spesen pro Tag (€)</span>
+            <input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>Spesen ab Stunden</span>
+            <input inputMode="decimal" value={minH} onChange={(e) => setMinH(e.target.value)} />
+          </label>
+        </div>
+        <button className="btn btn-primary" type="submit">Speichern</button>
+        {msg && <p className="hint">{msg}</p>}
+      </form>
+      <div className="card">
+        <h2>Datensicherung</h2>
+        <p className="hint">
+          Deine Daten liegen nur auf diesem iPhone. Sichere sie ab und zu, z.B. in iCloud Drive oder per Mail.
+        </p>
+        <button
+          className="btn btn-secondary wide"
+          onClick={async () => shareOrDownload(await createBackup(), `Arbeitszeit_Sicherung_${todayISO()}.json`, 'application/json')}
+        >
+          Sicherung erstellen
+        </button>
+        <label className="btn btn-secondary wide file-btn">
+          Sicherung einspielen
+          <input
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f) return;
+              try {
+                const r = await restoreBackup(f);
+                setMsg(`Sicherung eingespielt: ${r.work} Einträge.`);
+              } catch (err) {
+                setMsg('Fehler: ' + (err as Error).message);
+              }
+            }}
+          />
+        </label>
+      </div>
+    </>
+  );
+}

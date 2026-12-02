@@ -1,0 +1,36 @@
+// Alle Datensätze tragen userId, updatedAt und deleted, damit später ein
+// Server-Sync für mehrere Nutzer ergänzt werden kann, ohne das Schema zu ändern.
+
+export interface BaseRecord {
+  id: string;
+  userId: string;
+  createdAt: string; // ISO
+  updatedAt: string; // ISO
+  deleted: boolean;
+}
+
+export interface WorkEntry extends BaseRecord {
+  date: string; // YYYY-MM-DD
+  start: string; // HH:MM
+  end: string | null; // HH:MM, null solange die Stempeluhr läuft
+  breakMinutes: number;
+  cities: string; // besuchte Städte, für die Spesen
+  fueled: boolean;
+  fuelLiters: number | null;
+  note: string;
+}
+
+export interface Settings {
+  id: 'settings';
+  userId: string;
+  userName: string;
+  allowanceCents: number; // Spesen pro Tag
+  allowanceMinHours: number; // ab so vielen Stunden (Beginn bis Ende) gibt es Spesen
+}
+
+export const DEFAULT_SETTINGS: Omit<Settings, 'userId'> = {
+  id: 'settings',
+  userName: '',
+  allowanceCents: 1400,
+  allowanceMinHours: 8,
+};
