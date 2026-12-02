@@ -135,3 +135,5 @@ h2 { font-size: 18px; margin: 0 0 12px; }
 }
 .item-holiday { background: #fdf0e6; cursor: default; }
 @media (prefers-color-scheme: dark) { .item-holiday { background: #3a2a1c; } }
+.range-label { text-align: center; font-weight: 600; font-size: 17px; margin: 10px 0 14px; }
+.card .allow-list + .summary.total + .field { margin-top: 12px; }
