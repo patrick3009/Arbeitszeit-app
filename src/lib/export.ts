@@ -20,7 +20,7 @@ export interface ExportInput {
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const EURO = '#,##0.00 "€"';
-const LITER = '0.00 "L"';
+const LITER = '0.00 "l"';
 const HOURS = '0.00 "h"';
 const BLUE = 'FF1F4E79';
 const LIGHT = 'FFDDEBF7';
@@ -39,8 +39,7 @@ const COLS = [
   { key: 'start', header: 'Beginn', width: 10 },
   { key: 'end', header: 'Ende', width: 10 },
   { key: 'cities', header: 'Städte', width: 30 },
-  { key: 'fueled', header: 'Getankt', width: 12 },
-  { key: 'liters', header: 'Liter', width: 12 },
+  { key: 'liters', header: 'Liter getankt', width: 14 },
   { key: 'hours', header: 'Arbeitszeit', width: 13 },
   { key: 'allowance', header: 'Spesen', width: 13 },
 ] as const;
@@ -123,7 +122,7 @@ function addMonthSheet(
     v.alignment = { horizontal: 'left', vertical: 'middle' };
   }
   ws.mergeCells('B1:D1');
-  ws.mergeCells('F1:I1');
+  ws.mergeCells('F1:H1');
   ws.getRow(1).height = 24;
 
   // Zeile 3: Spaltenköpfe
@@ -153,7 +152,7 @@ function addMonthSheet(
       const c = row.getCell(C[key]);
       c.value = value;
       if (fmt) c.numFmt = fmt;
-      c.alignment = { horizontal: 'center', vertical: 'middle' };
+      c.alignment = { horizontal: key === 'weekday' ? 'left' : 'center', vertical: 'middle' };
       c.border = border;
       return c;
     };
@@ -162,7 +161,6 @@ function addMonthSheet(
     set('start', d ? excelTime(d.start) : null, 'hh:mm');
     set('end', d ? excelTime(d.end) : null, 'hh:mm');
     set('cities', d ? d.cities : holiday ? 'Feiertag' : isVacation ? 'Urlaub' : null);
-    set('fueled', d ? (d.fueled ? 'ja' : 'nein') : null);
     set('liters', d?.fueled ? d.fuelLiters : null, LITER);
     set('hours', d ? round2(d.workMinutes / 60) : null, HOURS);
     if (d) {
@@ -184,7 +182,7 @@ function addMonthSheet(
   const first = FIRST_DAY_ROW;
   const last = r - 1;
   const rng = (key: ColKey) => `${C[key]}${first}:${C[key]}${last}`;
-  const totalRow = r;
+  const totalRow = last + 4; // 3 Leerzeilen Abstand zum letzten Tag
   const totalHours = round2(workDays.reduce((s, d) => s + round2(d.workMinutes / 60), 0));
   const totalAllowance = workDays.filter((d) => qualifiesForAllowance(d, minHours)).length * rate;
   const totalLiters = round2(workDays.reduce((s, d) => s + (d.fueled ? d.fuelLiters : 0), 0));
@@ -195,7 +193,6 @@ function addMonthSheet(
     if (fmt) c.numFmt = fmt;
   };
   tset('weekday', 'Gesamt');
-  tset('fueled', { formula: `COUNTIF(${rng('fueled')},"ja")&"x getankt"`, result: `${workDays.filter((d) => d.fueled).length}x getankt` });
   tset('liters', { formula: `SUM(${rng('liters')})`, result: totalLiters }, LITER);
   tset('hours', { formula: `SUM(${rng('hours')})`, result: totalHours }, HOURS);
   tset('allowance', { formula: `SUM(${rng('allowance')})`, result: totalAllowance }, EURO);
@@ -232,7 +229,7 @@ function addMonthSheet(
     if (fmt) v.numFmt = fmt;
     v.font = { bold: true };
     v.fill = fill(LIGHT);
-    v.alignment = { horizontal: 'center' };
+    v.alignment = { horizontal: 'right' };
     ws.mergeCells(`C${row}:D${row}`);
   });
   ws.getCell(`C${takenRow}`).note = `Urlaubstage ${month.key.slice(0, 4)} bis Ende ${month.label}`;

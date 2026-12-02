@@ -30,19 +30,21 @@ it('ein Blatt pro Monat, Name und Monat oben, jeder Tag eine Zeile, Leerzeile na
   expect(ws.getCell('B1').value).toBe('Patrick Muster');
   expect(ws.getCell('E1').value).toBe('Monat');
   expect(ws.getCell('F1').value).toBe('Dezember 2026');
-  expect(ws.getCell('J1').value).toBeNull();
-  expect(ws.getRow(3).values).toEqual([, 'Tag', 'Datum', 'Beginn', 'Ende', 'Städte', 'Getankt', 'Liter', 'Arbeitszeit', 'Spesen']);
+  expect(ws.getCell('I1').value).toBeNull();
+  expect(ws.getRow(3).values).toEqual([, 'Tag', 'Datum', 'Beginn', 'Ende', 'Städte', 'Liter getankt', 'Arbeitszeit', 'Spesen']);
 
-  // Zeile 4 = Di 1.12.: Arbeit mit Spesen, Einheiten L und h, Städte zentriert
+  // Zeile 4 = Di 1.12.: Arbeit mit Spesen, Einheiten l und h, Tag linksbündig, Städte zentriert
   expect(ws.getCell('A4').value).toBe('Dienstag');
+  expect(ws.getCell('A4').alignment?.horizontal).toBe('left');
   expect(ws.getCell('E4').value).toBe('Trier');
   expect(ws.getCell('E4').alignment?.horizontal).toBe('center');
-  expect(ws.getCell('G4').value).toBe(52.4);
-  expect(ws.getCell('G4').numFmt).toBe('0.00 "L"');
-  expect(ws.getCell('H4').value).toBe(8);
-  expect(ws.getCell('H4').numFmt).toBe('0.00 "h"');
-  expect(ws.getCell('I4').value).toMatchObject({ formula: 'IF((D4-C4+(D4<C4))*24>=8-0.001,12,0)', result: 12 });
-  expect(ws.getCell('H5').value).toBe(6.5);
+  expect(ws.getCell('F4').value).toBe(52.4);
+  expect(ws.getCell('F4').numFmt).toBe('0.00 "l"');
+  expect(ws.getCell('G4').value).toBe(8);
+  expect(ws.getCell('G4').numFmt).toBe('0.00 "h"');
+  expect(ws.getCell('H4').value).toMatchObject({ formula: 'IF((D4-C4+(D4<C4))*24>=8-0.001,12,0)', result: 12 });
+  expect(ws.getCell('G5').value).toBe(6.5);
+  expect(ws.getCell('F5').value).toBeNull();
 
   // So 6.12. in Zeile 9, Leerzeile 10, Mo 7.12. (Urlaub) in Zeile 11
   expect(ws.getCell('A9').value).toBe('Sonntag');
@@ -52,21 +54,24 @@ it('ein Blatt pro Monat, Name und Monat oben, jeder Tag eine Zeile, Leerzeile na
   // 25./26.12. in Zeilen 31/32: Feiertag
   expect(ws.getCell('E31').value).toBe('Feiertag');
   expect(ws.getCell('E32').value).toBe('Feiertag');
-  // Do 31.12. in Zeile 38, Gesamt in 39
+  // Do 31.12. in Zeile 38, 3 Leerzeilen, Gesamt in 42
   expect(ws.getCell('A38').value).toBe('Donnerstag');
-  expect(ws.getCell('A39').value).toBe('Gesamt');
-  expect(ws.getCell('H39').value).toMatchObject({ formula: 'SUM(H4:H38)', result: 14.5 });
-  expect(ws.getCell('I39').value).toMatchObject({ formula: 'SUM(I4:I38)', result: 12 });
+  expect([39, 40, 41].map((r) => ws.getCell(`A${r}`).value)).toEqual([null, null, null]);
+  expect(ws.getCell('A42').value).toBe('Gesamt');
+  expect(ws.getCell('F42').value).toMatchObject({ formula: 'SUM(F4:F38)', result: 52.4 });
+  expect(ws.getCell('G42').value).toMatchObject({ formula: 'SUM(G4:G38)', result: 14.5 });
+  expect(ws.getCell('H42').value).toMatchObject({ formula: 'SUM(H4:H38)', result: 12 });
 
-  // Zusammenfassung ab Zeile 41
-  const summary = [41, 42, 43, 44, 45, 46].map((r) => ws.getCell(`A${r}`).value);
+  // Zusammenfassung ab Zeile 44, Werte rechtsbündig
+  const summary = [44, 45, 46, 47, 48, 49].map((r) => ws.getCell(`A${r}`).value);
   expect(summary).toEqual(['Gesamt Arbeitszeit', 'Arbeitstage', 'Urlaubstage genommen', 'Resturlaub', 'Stundenlohn', 'Lohn (brutto)']);
-  expect(ws.getCell('C41').value).toMatchObject({ formula: 'H39', result: 14.5 });
-  expect(ws.getCell('C42').value).toMatchObject({ formula: 'COUNTIF(H4:H38,">0")', result: 2 });
-  expect(ws.getCell('C43').value).toBe(3); // Juni + 7./8.12., nicht der Feiertag
-  expect(ws.getCell('C44').value).toMatchObject({ formula: '30-C43', result: 27 });
-  expect(ws.getCell('C45').value).toBe(18);
-  expect(ws.getCell('C46').value).toMatchObject({ formula: 'H39*C45', result: 261 });
+  expect(ws.getCell('C44').value).toMatchObject({ formula: 'G42', result: 14.5 });
+  expect(ws.getCell('C44').alignment?.horizontal).toBe('right');
+  expect(ws.getCell('C45').value).toMatchObject({ formula: 'COUNTIF(G4:G38,">0")', result: 2 });
+  expect(ws.getCell('C46').value).toBe(3); // Juni + 7./8.12., nicht der Feiertag
+  expect(ws.getCell('C47').value).toMatchObject({ formula: '30-C46', result: 27 });
+  expect(ws.getCell('C48').value).toBe(18);
+  expect(ws.getCell('C49').value).toMatchObject({ formula: 'G42*C48', result: 261 });
 
   // Januar: neues Jahr, Neujahr ist Feiertag, So 3.1. dann Leerzeile
   const jan = wb.getWorksheet('Januar 2027')!;
