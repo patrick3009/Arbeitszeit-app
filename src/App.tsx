@@ -5,7 +5,7 @@ import { WorkTab } from './components/WorkTab';
 
 const TABS = [
   { id: 'work', label: 'Zeit', title: 'Arbeitszeit', icon: '⏱' },
-  { id: 'export', label: 'Spesen & Export', title: 'Spesen & Export', icon: '📊' },
+  { id: 'export', label: 'Export', title: 'Export', icon: '📊' },
   { id: 'settings', label: 'Mehr', title: 'Einstellungen', icon: '⚙' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
