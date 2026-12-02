@@ -47,7 +47,10 @@ export function SettingsTab() {
   return (
     <>
       <form className="card form" onSubmit={save}>
-        <h2>Einstellungen</h2>
+        <div>
+          <h2 style={{ marginBottom: 4 }}>Info zu deiner Person</h2>
+          <p className="hint" style={{ marginTop: 0 }}>Deine Daten werden nur lokal gespeichert.</p>
+        </div>
         <label className="field">
           <span>Dein Name (steht in der Excel-Datei)</span>
           <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
@@ -80,9 +83,6 @@ export function SettingsTab() {
       </form>
       <div className="card">
         <h2>Datensicherung</h2>
-        <p className="hint">
-          Deine Daten liegen nur auf diesem iPhone. Sichere sie ab und zu, z.B. in iCloud Drive oder per Mail.
-        </p>
         <button
           className="btn btn-secondary wide"
           onClick={async () => shareOrDownload(await createBackup(), `Arbeitszeit_Sicherung_${todayISO()}.json`, 'application/json')}
