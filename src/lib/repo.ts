@@ -1,7 +1,8 @@
 // Einzige Stelle, die direkt auf die Datenbank zugreift. Für den späteren
 // Mehrbenutzer-Betrieb wird hier der Abgleich mit dem Server ergänzt.
 import { db } from './db';
-import { DEFAULT_SETTINGS, type Settings, type WorkEntry } from './types';
+import { listDates, isWeekend } from './calc';
+import { DEFAULT_SETTINGS, type Settings, type VacationDay, type WorkEntry } from './types';
 
 const LOCAL_USER = 'local';
 
@@ -54,4 +55,24 @@ export async function citySuggestions(): Promise<string[]> {
   const set = new Set<string>();
   for (const r of rows) if (!r.deleted) for (const c of r.cities.split(/\s*[,;]\s*/)) if (c.trim()) set.add(c.trim());
   return [...set].sort((a, b) => a.localeCompare(b, 'de'));
+}
+
+/** Trägt Urlaub von bis ein. Wochenenden und schon eingetragene Tage werden übersprungen. Gibt die Anzahl neuer Tage zurück. */
+export async function addVacationRange(from: string, to: string): Promise<number> {
+  const existing = new Set((await listVacation(from, to)).map((v) => v.date));
+  const t = now();
+  const days: VacationDay[] = listDates(from, to)
+    .filter((d) => !isWeekend(d) && !existing.has(d))
+    .map((date) => ({ id: crypto.randomUUID(), userId: LOCAL_USER, createdAt: t, updatedAt: t, deleted: false, date }));
+  await db.vacation.bulkAdd(days);
+  return days.length;
+}
+
+export async function deleteVacation(id: string) {
+  await db.vacation.update(id, { deleted: true, updatedAt: now() });
+}
+
+export async function listVacation(from: string, to: string): Promise<VacationDay[]> {
+  const rows = await db.vacation.where('date').between(from, to, true, true).toArray();
+  return rows.filter((r) => !r.deleted).sort((a, b) => a.date.localeCompare(b.date));
 }

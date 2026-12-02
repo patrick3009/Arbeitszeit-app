@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
-import { formatDateDE, formatDuration, formatEuro, monthRange, parseEuro, qualifiesForAllowance, summarizeDays, weekdayDE } from '../lib/calc';
+import { formatDateDE, formatDuration, formatEuro, monthRange, parseEuro, parseNumberDE, qualifiesForAllowance, summarizeDays, weekdayDE } from '../lib/calc';
 import { buildWorkbook, exportFileName } from '../lib/export';
 import { buildPdf } from '../lib/pdf';
-import { getSettings, listWork, saveSettings } from '../lib/repo';
+import { getSettings, listVacation, listWork, saveSettings } from '../lib/repo';
 import { shareOrDownload } from '../lib/share';
 import { currentYM, shiftYM, ymLabel } from './MonthPicker';
 
@@ -21,14 +21,19 @@ export function ExportTab() {
   const [rate, setRate] = useState('');
   const [lastName, setLastName] = useState<string | null>(null);
   const [wage, setWage] = useState<string | null>(null);
+  const [vacTotal, setVacTotal] = useState<string | null>(null);
   useEffect(() => {
     if (settings && rate === '') setRate((settings.allowanceCents / 100).toFixed(2).replace('.', ','));
     if (settings && lastName === null) setLastName(settings.lastName);
     if (settings && wage === null) setWage(settings.hourlyWageCents ? (settings.hourlyWageCents / 100).toFixed(2).replace('.', ',') : '');
-  }, [settings, rate, lastName, wage]);
+    if (settings && vacTotal === null) setVacTotal(settings.vacationDaysPerYear ? String(settings.vacationDaysPerYear).replace('.', ',') : '');
+  }, [settings, rate, lastName, wage, vacTotal]);
+  const vacTotalNum = (vacTotal ?? '').trim() === '' ? 0 : parseNumberDE(vacTotal ?? '');
   const wageCents = (wage ?? '').trim() === '' ? 0 : parseEuro(wage ?? '');
 
   const work = useLiveQuery(() => listWork(range.from, range.to), [range.from, range.to]);
+  const yearStart = `${range.from.slice(0, 4)}-01-01`;
+  const vacation = useLiveQuery(() => listVacation(yearStart, range.to), [yearStart, range.to]);
   const days = work ? summarizeDays(work) : [];
   const minH = settings?.allowanceMinHours ?? 8;
   const allowDays = days.filter((d) => qualifiesForAllowance(d, minH));
@@ -42,6 +47,10 @@ export function ExportTab() {
       setStatus('Bitte zuerst deinen Nachnamen eintragen.');
       return;
     }
+    if (vacTotalNum === null) {
+      setStatus('Bitte eine gültige Zahl für die Urlaubstage eingeben.');
+      return;
+    }
     if (wageCents === null) {
       setStatus('Bitte einen gültigen Stundenlohn eingeben, z.B. 18,50.');
       return;
@@ -49,11 +58,12 @@ export function ExportTab() {
     setBusy(true);
     setStatus('');
     try {
-      await saveSettings({ allowanceCents: rateCents, lastName: name, hourlyWageCents: wageCents });
-      const common = { from: range.from, to: range.to, work, allowanceCents: rateCents, allowanceMinHours: minH };
+      await saveSettings({ allowanceCents: rateCents, lastName: name, hourlyWageCents: wageCents, vacationDaysPerYear: vacTotalNum });
+      const vacationDates = (vacation ?? []).map((v) => v.date);
+      const common = { from: range.from, to: range.to, work, allowanceCents: rateCents, allowanceMinHours: minH, vacationDates };
       const res =
         kind === 'xlsx'
-          ? await shareOrDownload(await buildWorkbook({ ...common, userName: settings.userName || name, hourlyWageCents: wageCents }), exportFileName(settings.userName || name, range.from, range.to))
+          ? await shareOrDownload(await buildWorkbook({ ...common, userName: settings.userName || name, hourlyWageCents: wageCents, vacationDaysPerYear: vacTotalNum }), exportFileName(settings.userName || name, range.from, range.to))
           : await shareOrDownload(await buildPdf({ ...common, lastName: name }), exportFileName(name, range.from, range.to, 'pdf').replace('Arbeitszeit_Spesen', 'Spesenabrechnung'), 'application/pdf');
       const label = kind === 'xlsx' ? 'Excel-Datei' : 'PDF';
       setStatus(res === 'downloaded' ? `${label} wurde heruntergeladen.` : res === 'shared' ? `${label} geteilt.` : '');
@@ -125,6 +135,10 @@ export function ExportTab() {
         <label className="field" style={{ marginTop: 12 }}>
           <span>Stundenlohn brutto in € (für den Lohn in der Excel-Datei)</span>
           <input inputMode="decimal" value={wage ?? ''} onChange={(e) => setWage(e.target.value)} placeholder="z.B. 18,50" />
+        </label>
+        <label className="field" style={{ marginTop: 12 }}>
+          <span>Urlaubstage gesamt pro Jahr (für den Resturlaub)</span>
+          <input inputMode="decimal" value={vacTotal ?? ''} onChange={(e) => setVacTotal(e.target.value)} placeholder="z.B. 30" />
         </label>
       </div>
 

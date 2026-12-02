@@ -128,3 +128,8 @@ h2 { font-size: 18px; margin: 0 0 12px; }
 .allow-list { list-style: none; padding: 0; margin: 12px 0 0; }
 .allow-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 .summary.total { padding: 12px 0 0; }
+.btn-vacation { background: #e8f4fd; color: #1f4e79; border: 1px solid #b9dcf5; }
+.item-vacation { background: #e8f4fd; }
+@media (prefers-color-scheme: dark) {
+  .btn-vacation, .item-vacation { background: #18304a; color: #cfe6fb; border-color: #2a4d70; }
+}

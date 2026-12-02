@@ -42,3 +42,10 @@ it('summarizeDays über Mitternacht', () => {
   expect(d.workMinutes).toBe(510);
   expect(d.end).toBe('05:00');
 });
+
+import { isWeekend, listDates } from './calc';
+it('listDates und Wochenende', () => {
+  expect(listDates('2026-12-30', '2027-01-02')).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+  expect(isWeekend('2026-12-05')).toBe(true);
+  expect(isWeekend('2026-12-07')).toBe(false);
+});

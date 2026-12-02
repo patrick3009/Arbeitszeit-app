@@ -126,3 +126,26 @@ export function parseNumberDE(input: string): number | null {
   const n = Number(s);
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
+
+/** Alle Tage von bis (einschließlich) als YYYY-MM-DD. */
+export function listDates(from: string, to: string): string[] {
+  const out: string[] = [];
+  const [y, m, d] = from.split('-').map(Number);
+  for (let dt = new Date(y, m - 1, d); todayISO(dt) <= to; dt = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1)) {
+    out.push(todayISO(dt));
+    if (out.length > 3700) break;
+  }
+  return out;
+}
+
+export function isWeekend(iso: string): boolean {
+  const [y, m, d] = iso.split('-').map(Number);
+  const wd = new Date(y, m - 1, d).getDay();
+  return wd === 0 || wd === 6;
+}
+
+const WEEKDAYS_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+export function weekdayLongDE(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return WEEKDAYS_LONG[new Date(y, m - 1, d).getDay()];
+}

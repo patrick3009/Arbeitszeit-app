@@ -12,6 +12,7 @@ export interface PdfInput {
   work: WorkEntry[];
   allowanceCents: number;
   allowanceMinHours: number;
+  vacationDates?: string[];
 }
 
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -132,7 +133,14 @@ function drawPage(doc: JsPDF, input: PdfInput, week: string[], days: Map<string,
       doc.setFontSize(10);
       doc.text(formatDateDE(date), p(COLS[0] + 4), p(top + 40));
     }
-    if (!day) return;
+    if (!day) {
+      if (inRange && input.vacationDates?.includes(date)) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.text('Urlaub', p(COLS[2] + 6), p(top + 18));
+      }
+      return;
+    }
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
@@ -185,7 +193,7 @@ export async function buildPdf(input: PdfInput, jsPDFCtor?: typeof JsPDF): Promi
   doc.setProperties({ title: `Spesenabrechnung ${monthLabel(input.from, input.to)}`, author: input.lastName });
   const summaries = summarizeDays(input.work).filter((d) => d.date >= input.from && d.date <= input.to);
   const days = new Map(summaries.map((d) => [d.date, d]));
-  const weeks = weeksWithEntries(input.from, input.to, [...days.keys()]);
+  const weeks = weeksWithEntries(input.from, input.to, [...days.keys(), ...(input.vacationDates ?? [])]);
   weeks.forEach((week, i) => {
     if (i > 0) doc.addPage();
     drawPage(doc, input, week, days);

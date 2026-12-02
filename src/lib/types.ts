@@ -20,6 +20,11 @@ export interface WorkEntry extends BaseRecord {
   note: string;
 }
 
+/** Ein Urlaubstag. Ein Zeitraum wird als einzelne Tage gespeichert (nur Montag bis Freitag). */
+export interface VacationDay extends BaseRecord {
+  date: string; // YYYY-MM-DD
+}
+
 export interface Settings {
   id: 'settings';
   userId: string;
@@ -28,6 +33,7 @@ export interface Settings {
   hourlyWageCents: number; // Stundenlohn brutto, für den Lohn im Excel-Export
   allowanceCents: number; // Spesen pro Tag
   allowanceMinHours: number; // ab so vielen Stunden (Beginn bis Ende) gibt es Spesen
+  vacationDaysPerYear: number; // Urlaubsanspruch pro Jahr
 }
 
 export const DEFAULT_SETTINGS: Omit<Settings, 'userId'> = {
@@ -37,4 +43,5 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'userId'> = {
   hourlyWageCents: 0,
   allowanceCents: 1200,
   allowanceMinHours: 8,
+  vacationDaysPerYear: 0,
 };

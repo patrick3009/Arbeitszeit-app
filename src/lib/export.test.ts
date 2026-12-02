@@ -11,9 +11,12 @@ const work: WorkEntry[] = [
   { ...base, id: 'w4', date: '2026-12-03', start: '08:00', end: null, breakMinutes: 0, cities: '', fueled: false, fuelLiters: null },
   { ...base, id: 'w5', date: '2027-01-04', start: '08:00', end: '16:00', breakMinutes: 0, cities: '', fueled: false, fuelLiters: null },
 ];
-const input = { userName: 'Patrick Muster', work, allowanceCents: 1200, allowanceMinHours: 8, hourlyWageCents: 1800 };
+const input = {
+  userName: 'Patrick Muster', work, allowanceCents: 1200, allowanceMinHours: 8, hourlyWageCents: 1800,
+  vacationDaysPerYear: 30, vacationDates: ['2026-06-01', '2026-12-07', '2026-12-08', '2027-01-05'],
+};
 
-it('ein Blatt pro Monat, Tage als Spalten, Gesamtspalte mit Lohn', async () => {
+it('ein Blatt pro Monat, jeder Tag eine Spalte, Urlaub und Resturlaub', async () => {
   const buf = await buildWorkbook({ ...input, from: '2026-12-01', to: '2027-01-31' }, ExcelJS);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf);
@@ -22,35 +25,43 @@ it('ein Blatt pro Monat, Tage als Spalten, Gesamtspalte mit Lohn', async () => {
 
   // Spalte A: Infos, Spalte B leer, Spalte C Beschriftungen
   expect(ws.getCell('A2').value).toBe('Patrick Muster');
-  expect(ws.getCell('A5').value).toBe('Dezember 2026');
   expect(ws.getCell('A8').value).toBe(18);
+  expect(ws.getCell('A17').value).toBe(30);
+  expect(ws.getCell('A20').value).toBe(3); // Juni + 2 Tage im Dezember
+  expect(ws.getCell('A23').value).toMatchObject({ formula: 'A17-A20', result: 27 });
   expect(ws.getCell('B1').value).toBeNull();
-  expect(ws.getCell('C3').value).toBe('Beginn');
+  expect(ws.getCell('C5').value).toBe('Städte');
 
-  // Tag 1 in Spalte D: 8,5 h Beginn bis Ende -> Spesen
+  // 31 Tagesspalten D..AH, Gesamt in AI
   expect(ws.getCell('D1').value).toBe('Dienstag');
+  expect(ws.getCell('AH1').value).toBe('Donnerstag');
+  expect(ws.getCell('AI1').value).toBe('Gesamt');
+
+  // 1.12.: Arbeit mit Spesen
   expect((ws.getCell('D3').value as Date).toISOString()).toBe('1899-12-30T06:30:00.000Z');
-  expect(ws.getCell('D5').value).toBe('ja');
-  expect(ws.getCell('D6').value).toBe(52.4);
-  expect(ws.getCell('D7').value).toBe(8);
-  expect(ws.getCell('D8').value).toMatchObject({ formula: 'IF((D4-D3+(D4<D3))*24>=$A$14-0.001,$A$11,0)', result: 12 });
+  expect(ws.getCell('D5').value).toBe('Trier');
+  expect(ws.getCell('D6').value).toBe('ja');
+  expect(ws.getCell('D7').value).toBe(52.4);
+  expect(ws.getCell('D8').value).toBe(8);
+  expect(ws.getCell('D9').value).toMatchObject({ formula: 'IF((D4-D3+(D4<D3))*24>=$A$14-0.001,$A$11,0)', result: 12 });
+  // 2.12.: zwei Einträge, 7 h, keine Spesen
+  expect(ws.getCell('E8').value).toBe(6.5);
+  // 3.12.: nur laufender Eintrag -> leer; 7.12. (Spalte J): Urlaub
+  expect(ws.getCell('F8').value).toBeNull();
+  expect(ws.getCell('J1').value).toBe('Montag');
+  expect(ws.getCell('J5').value).toBe('Urlaub');
+  expect(ws.getCell('J8').value).toBeNull();
 
-  // Tag 2 in Spalte E: zwei Einträge zusammengefasst, 7 h -> keine Spesen
-  expect((ws.getCell('E4').value as Date).toISOString()).toBe('1899-12-30T14:00:00.000Z');
-  expect(ws.getCell('E7').value).toBe(6.5);
+  expect(ws.getCell('AI8').value).toMatchObject({ formula: 'SUM(D8:AH8)', result: 14.5 });
+  expect(ws.getCell('AI9').value).toMatchObject({ formula: 'SUM(D9:AH9)', result: 12 });
+  expect(ws.getCell('AI11').value).toMatchObject({ formula: 'COUNTIF(D8:AH8,">0")', result: 2 });
+  expect(ws.getCell('AI12').value).toMatchObject({ formula: 'COUNTIF(D5:AH5,"Urlaub")', result: 2 });
+  expect(ws.getCell('AI13').value).toMatchObject({ formula: 'AI8*A8', result: 261 });
 
-  // Gesamtspalte F
-  expect(ws.getCell('F1').value).toBe('Gesamt');
-  expect(ws.getCell('F7').value).toMatchObject({ formula: 'SUM(D7:E7)', result: 14.5 });
-  expect(ws.getCell('F8').value).toMatchObject({ formula: 'SUM(D8:E8)', result: 12 });
-  expect(ws.getCell('C10').value).toBe('Arbeitstage');
-  expect(ws.getCell('F10').value).toMatchObject({ formula: 'COUNT(D2:E2)', result: 2 });
-  expect(ws.getCell('C11').value).toBe('Lohn (brutto)');
-  expect(ws.getCell('F11').value).toMatchObject({ formula: 'F7*A8', result: 261 });
-
+  // Januar: neues Jahr, Resturlaub zählt neu
   const jan = wb.getWorksheet('Januar 2027')!;
-  expect(jan.getCell('D1').value).toBe('Montag');
-  expect(jan.getCell('E1').value).toBe('Gesamt');
+  expect(jan.getCell('A20').value).toBe(1);
+  expect(jan.getCell('D1').value).toBe('Freitag');
 });
 
 it('Monate im Zeitraum', () => {

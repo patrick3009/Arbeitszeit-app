@@ -2,10 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import {
   formatDateDE, formatDuration, formatEuro, monthRange, nowHHMM, parseNumberDE, qualifiesForAllowance,
-  summarizeDays, todayISO, toMinutes, weekdayDE, workMinutes,
+  summarizeDays, todayISO, toMinutes, weekdayDE, workMinutes, listDates, isWeekend,
 } from '../lib/calc';
-import { addWork, deleteWork, getRunningWork, getSettings, getWork, listWork, updateWork } from '../lib/repo';
-import type { WorkEntry } from '../lib/types';
+import {
+  addVacationRange, addWork, deleteVacation, deleteWork, getRunningWork, getSettings, getWork, listVacation, listWork, updateWork,
+} from '../lib/repo';
+import type { VacationDay, WorkEntry } from '../lib/types';
 import { CityInput } from './CityInput';
 import { MonthPicker, currentYM, type YM } from './MonthPicker';
 import { Sheet } from './Sheet';
@@ -71,6 +73,11 @@ function WorkForm({ entry, onClose }: { entry?: WorkEntry; onClose: () => void }
   const [fueled, setFueled] = useState(entry?.fueled ?? false);
   const [liters, setLiters] = useState(entry?.fuelLiters != null ? String(entry.fuelLiters).replace('.', ',') : '');
   const [note, setNote] = useState(entry?.note ?? '');
+  const [vacation, setVacation] = useState(false);
+  const [vacFrom, setVacFrom] = useState(date);
+  const [vacTo, setVacTo] = useState(date);
+  const [vacMsg, setVacMsg] = useState('');
+  const vacDays = vacFrom && vacTo && vacFrom <= vacTo ? listDates(vacFrom, vacTo).filter((d) => !isWeekend(d)).length : 0;
   const breakMinutes = Math.max(0, parseInt(brk, 10) || 0);
   const preview = end ? workMinutes({ start, end, breakMinutes }) : null;
 
@@ -86,6 +93,40 @@ function WorkForm({ entry, onClose }: { entry?: WorkEntry; onClose: () => void }
     onClose();
   }
 
+  async function saveVacation() {
+    if (!vacFrom || !vacTo || vacFrom > vacTo) {
+      setVacMsg('Bitte Anfang und Ende prüfen.');
+      return;
+    }
+    await addVacationRange(vacFrom, vacTo);
+    onClose();
+  }
+
+  if (vacation) {
+    return (
+      <Sheet title="Urlaub eintragen" onClose={onClose}>
+        <div className="form">
+          <div className="row">
+            <label className="field">
+              <span>Anfang Urlaub</span>
+              <input type="date" value={vacFrom} onChange={(e) => { setVacFrom(e.target.value); if (vacTo < e.target.value) setVacTo(e.target.value); }} />
+            </label>
+            <label className="field">
+              <span>Ende Urlaub</span>
+              <input type="date" value={vacTo} min={vacFrom} onChange={(e) => setVacTo(e.target.value)} />
+            </label>
+          </div>
+          <p className="hint">{vacDays} Urlaubstag{vacDays === 1 ? '' : 'e'} (Samstag und Sonntag zählen nicht)</p>
+          {vacMsg && <p className="error">{vacMsg}</p>}
+          <div className="actions">
+            <button type="button" className="btn btn-secondary" onClick={() => setVacation(false)}>Zurück</button>
+            <button type="button" className="btn btn-primary" onClick={saveVacation} disabled={vacDays === 0}>Urlaub speichern</button>
+          </div>
+        </div>
+      </Sheet>
+    );
+  }
+
   return (
     <Sheet title={entry ? 'Tag bearbeiten' : 'Arbeitstag eintragen'} onClose={onClose}>
       <form onSubmit={save} className="form">
@@ -93,6 +134,11 @@ function WorkForm({ entry, onClose }: { entry?: WorkEntry; onClose: () => void }
           <span>Datum</span>
           <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
+        {!entry && (
+          <button type="button" className="btn btn-vacation" onClick={() => { setVacFrom(date); setVacTo(date); setVacation(true); }}>
+            🏖 Urlaub
+          </button>
+        )}
         <div className="row">
           <label className="field">
             <span>Arbeitsbeginn</span>
@@ -155,10 +201,14 @@ export function WorkTab() {
   const [ym, setYm] = useState<YM>(currentYM);
   const { from, to } = monthRange(ym.year, ym.month);
   const entries = useLiveQuery(() => listWork(from, to), [from, to], []);
+  const vacation = useLiveQuery(() => listVacation(from, to), [from, to], [] as VacationDay[]);
   const settings = useLiveQuery(getSettings, []);
   const [editing, setEditing] = useState<WorkEntry | 'new' | null>(null);
 
-  const days = summarizeDays(entries).reverse();
+  const days = summarizeDays(entries);
+  const dates = [...new Set([...days.map((d) => d.date), ...vacation.map((v) => v.date)])].sort().reverse();
+  const dayByDate = new Map(days.map((d) => [d.date, d]));
+  const vacByDate = new Map(vacation.map((v) => [v.date, v]));
   const running = entries.filter((e) => !e.end);
   const total = days.reduce((s, d) => s + d.workMinutes, 0);
   const minH = settings?.allowanceMinHours ?? 8;
@@ -169,19 +219,34 @@ export function WorkTab() {
       <Stopwatch onStopped={setEditing} />
       <MonthPicker value={ym} onChange={setYm} />
       <div className="summary">
-        <span>{days.length} Tage · {allowDays} mit Spesen</span>
+        <span>{days.length} Tage · {allowDays} mit Spesen{vacation.length ? ` · ${vacation.length} Urlaub` : ''}</span>
         <strong>{formatDuration(total)}</strong>
       </div>
-      {days.length === 0 && running.length === 0 && <p className="empty">Noch keine Einträge in diesem Monat.</p>}
-      {days.map((d) => {
-        const spesen = qualifiesForAllowance(d, minH);
+      {dates.length === 0 && running.length === 0 && <p className="empty">Noch keine Einträge in diesem Monat.</p>}
+      {dates.map((date) => {
+        const d = dayByDate.get(date);
+        const vac = vacByDate.get(date);
+        const spesen = d ? qualifiesForAllowance(d, minH) : false;
         return (
-          <div key={d.date} className="day">
+          <div key={date} className="day">
             <div className="day-head">
-              <span>{weekdayDE(d.date)}, {formatDateDE(d.date)}</span>
-              <span>{formatDuration(d.workMinutes)}</span>
+              <span>{weekdayDE(date)}, {formatDateDE(date)}</span>
+              <span>{d ? formatDuration(d.workMinutes) : ''}</span>
             </div>
-            {d.entries.map((e) => (
+            {vac && (
+              <button
+                className="item item-vacation"
+                onClick={async () => {
+                  if (confirm(`Urlaub am ${formatDateDE(date)} löschen?`)) await deleteVacation(vac.id);
+                }}
+              >
+                <div>
+                  <div className="item-main">🏖 Urlaub</div>
+                  <div className="item-sub">Antippen zum Löschen</div>
+                </div>
+              </button>
+            )}
+            {d?.entries.map((e) => (
               <button key={e.id} className="item" onClick={() => setEditing(e)}>
                 <div>
                   <div className="item-main">{e.start} – {e.end} Uhr{e.breakMinutes ? ` · ${e.breakMinutes} Min. Pause` : ''}</div>
@@ -193,7 +258,7 @@ export function WorkTab() {
                 <div className="item-value">{formatDuration(workMinutes(e))}</div>
               </button>
             ))}
-            {spesen && (
+            {d && spesen && (
               <div className="badge">Spesen{settings ? `: ${formatEuro(settings.allowanceCents)}` : ''} ({formatDuration(d.spanMinutes)} Beginn bis Ende)</div>
             )}
           </div>

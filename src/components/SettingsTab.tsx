@@ -9,6 +9,7 @@ export function SettingsTab() {
   const [name, setName] = useState('');
   const [lastName, setLastName] = useState('');
   const [wage, setWage] = useState('');
+  const [vacTotal, setVacTotal] = useState('');
   const [rate, setRate] = useState('');
   const [minH, setMinH] = useState('');
   const [msg, setMsg] = useState('');
@@ -18,6 +19,7 @@ export function SettingsTab() {
       setName(s.userName);
       setLastName(s.lastName);
       setWage(s.hourlyWageCents ? (s.hourlyWageCents / 100).toFixed(2).replace('.', ',') : '');
+      setVacTotal(s.vacationDaysPerYear ? String(s.vacationDaysPerYear).replace('.', ',') : '');
       setRate((s.allowanceCents / 100).toFixed(2).replace('.', ','));
       setMinH(String(s.allowanceMinHours).replace('.', ','));
       setLoaded(true);
@@ -30,11 +32,12 @@ export function SettingsTab() {
     const cents = parseEuro(rate);
     const hours = parseNumberDE(minH);
     const wageCents = wage.trim() === '' ? 0 : parseEuro(wage);
-    if (cents === null || hours === null || wageCents === null) {
+    const vac = vacTotal.trim() === '' ? 0 : parseNumberDE(vacTotal);
+    if (cents === null || hours === null || wageCents === null || vac === null) {
       setMsg('Bitte gültige Zahlen eingeben.');
       return;
     }
-    await saveSettings({ userName: name.trim(), lastName: lastName.trim(), hourlyWageCents: wageCents, allowanceCents: cents, allowanceMinHours: hours });
+    await saveSettings({ userName: name.trim(), lastName: lastName.trim(), hourlyWageCents: wageCents, vacationDaysPerYear: vac, allowanceCents: cents, allowanceMinHours: hours });
     setMsg('Gespeichert.');
   }
 
@@ -53,6 +56,10 @@ export function SettingsTab() {
         <label className="field">
           <span>Stundenlohn brutto (€)</span>
           <input inputMode="decimal" value={wage} onChange={(e) => setWage(e.target.value)} placeholder="z.B. 18,50" />
+        </label>
+        <label className="field">
+          <span>Urlaubstage gesamt pro Jahr</span>
+          <input inputMode="decimal" value={vacTotal} onChange={(e) => setVacTotal(e.target.value)} placeholder="z.B. 30" />
         </label>
         <div className="row">
           <label className="field">

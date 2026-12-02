@@ -5,6 +5,7 @@ Web-App (PWA) für das iPhone zum Erfassen von Arbeitszeiten, Städten, Tankvorg
 ## Funktionen
 
 - Arbeitstag eintragen: Datum, Arbeitsbeginn, Arbeitsende, Pause, Städte, getankt ja/nein mit Litern, Notiz
+- Urlaub: über „+“ → „Urlaub“ Anfang und Ende wählen, Montag bis Freitag werden als Urlaubstage eingetragen
 - Stempeluhr: „Arbeitsbeginn jetzt“ und „Feierabend“
 - Monatsansicht mit Arbeitszeit pro Tag und Monatssumme
 - Spesen automatisch für Tage, an denen zwischen Arbeitsbeginn und Arbeitsende mindestens 8 Stunden liegen

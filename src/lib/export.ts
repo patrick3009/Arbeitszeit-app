@@ -1,5 +1,5 @@
 import type ExcelJSType from 'exceljs';
-import { qualifiesForAllowance, summarizeDays, toMinutes, type DaySummary } from './calc';
+import { listDates, qualifiesForAllowance, summarizeDays, toMinutes, type DaySummary } from './calc';
 import type { WorkEntry } from './types';
 
 export interface ExportInput {
@@ -10,6 +10,9 @@ export interface ExportInput {
   allowanceCents: number;
   allowanceMinHours: number;
   hourlyWageCents: number;
+  vacationDaysPerYear: number;
+  /** Urlaubstage ab dem 1. Januar des ersten exportierten Jahres, für den Resturlaub */
+  vacationDates: string[];
 }
 
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -18,6 +21,8 @@ const EURO = '#,##0.00 "€"';
 const BLUE = 'FF1F4E79';
 const LIGHT = 'FFDDEBF7';
 const INPUT = 'FFFFF2CC';
+const WEEKEND = 'FFEDEDED';
+const VACATION = 'FFE2F0D9';
 
 // Zeilen der Tagesspalten (Beschriftung steht in Spalte C)
 const ROWS = {
@@ -25,18 +30,21 @@ const ROWS = {
   date: 2,
   start: 3,
   end: 4,
-  fueled: 5,
-  liters: 6,
-  hours: 7,
-  allowance: 8,
-  workdays: 10,
-  wage: 11,
+  cities: 5,
+  fueled: 6,
+  liters: 7,
+  hours: 8,
+  allowance: 9,
+  workdays: 11,
+  vacation: 12,
+  wage: 13,
 } as const;
 const LABELS: [number, string][] = [
   [ROWS.weekday, 'Tag'],
   [ROWS.date, 'Datum'],
   [ROWS.start, 'Beginn'],
   [ROWS.end, 'Ende'],
+  [ROWS.cities, 'Städte'],
   [ROWS.fueled, 'Getankt'],
   [ROWS.liters, 'Liter'],
   [ROWS.hours, 'Arbeitszeit (h)'],
@@ -44,7 +52,7 @@ const LABELS: [number, string][] = [
 ];
 
 // Eingabewerte in Spalte A, auf die die Formeln verweisen
-const INFO = { wage: 'A8', allowance: 'A11', minHours: 'A14' } as const;
+const INFO = { wage: 'A8', allowance: 'A11', minHours: 'A14', vacTotal: 'A17', vacTaken: 'A20', vacRest: 'A23' } as const;
 const INFO_ABS = { allowance: '$A$11', minHours: '$A$14' } as const;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -89,7 +97,17 @@ export function monthsInRange(from: string, to: string): { key: string; label: s
   return out;
 }
 
-function addMonthSheet(wb: ExcelJSType.Workbook, input: ExportInput, label: string, days: DaySummary[]) {
+function addMonthSheet(
+  wb: ExcelJSType.Workbook,
+  input: ExportInput,
+  month: { label: string; from: string; to: string; key: string },
+  workDays: DaySummary[],
+) {
+  const label = month.label;
+  const dates = listDates(month.from, month.to);
+  const byDate = new Map(workDays.map((d) => [d.date, d]));
+  const vacSet = new Set(input.vacationDates);
+  const days = workDays;
   const ws = wb.addWorksheet(label, {
     views: [{ state: 'frozen', xSplit: 3 }],
     pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
@@ -116,15 +134,28 @@ function addMonthSheet(wb: ExcelJSType.Workbook, input: ExportInput, label: stri
     [INFO.allowance, input.allowanceCents / 100, EURO],
     ['A13', 'Spesen ab Stunden'],
     [INFO.minHours, input.allowanceMinHours],
+    ['A16', 'Urlaubstage gesamt (Jahr)'],
+    [INFO.vacTotal, input.vacationDaysPerYear],
+    ['A19', `Urlaub genommen bis ${label}`],
+    [INFO.vacTaken, input.vacationDates.filter((d) => d.slice(0, 4) === month.key.slice(0, 4) && d <= month.to).length],
+    ['A22', 'Resturlaub'],
   ];
   for (const [addr, value, fmt] of info) {
     const c = ws.getCell(addr);
     c.value = value;
     if (fmt) c.numFmt = fmt;
   }
-  for (const a of ['A1', 'A4', 'A7', 'A10', 'A13']) ws.getCell(a).font = { bold: true, color: { argb: 'FF595959' }, size: 9 };
+  const rest = ws.getCell(INFO.vacRest);
+  rest.value = {
+    formula: `${INFO.vacTotal}-${INFO.vacTaken}`,
+    result: input.vacationDaysPerYear - (ws.getCell(INFO.vacTaken).value as number),
+  };
+  rest.font = { bold: true, size: 12 };
+  rest.alignment = { horizontal: 'left' };
+  ws.getCell(INFO.vacTaken).alignment = { horizontal: 'left' };
+  for (const a of ['A1', 'A4', 'A7', 'A10', 'A13', 'A16', 'A19', 'A22']) ws.getCell(a).font = { bold: true, color: { argb: 'FF595959' }, size: 9 };
   for (const a of ['A2', 'A5']) ws.getCell(a).font = { bold: true, size: 12 };
-  for (const a of [INFO.wage, INFO.allowance, INFO.minHours]) {
+  for (const a of [INFO.wage, INFO.allowance, INFO.minHours, INFO.vacTotal]) {
     ws.getCell(a).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: INPUT } };
     ws.getCell(a).alignment = { horizontal: 'left' };
   }
@@ -139,46 +170,55 @@ function addMonthSheet(wb: ExcelJSType.Workbook, input: ExportInput, label: stri
     c.border = border;
   }
 
-  // Ab Spalte D: ein Tag pro Spalte
-  days.forEach((d, i) => {
+  // Ab Spalte D: jeder Tag des Monats eine Spalte
+  dates.forEach((date, i) => {
     const col = 4 + i;
     const L = colLetter(col);
+    const d = byDate.get(date);
+    const isVacation = vacSet.has(date) && !d;
+    const [y, m, dd] = date.split('-').map(Number);
+    const wd = new Date(y, m - 1, dd).getDay();
     ws.getColumn(col).width = 12;
     const set = (row: number, value: ExcelJSType.CellValue, fmt?: string) => {
       const c = ws.getCell(row, col);
       c.value = value;
       if (fmt) c.numFmt = fmt;
-      c.alignment = { horizontal: 'center' };
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: row === ROWS.cities };
       c.border = border;
       return c;
     };
-    const [y, m, dd] = d.date.split('-').map(Number);
-    set(ROWS.weekday, WEEKDAYS[new Date(y, m - 1, dd).getDay()]).font = { bold: true };
-    set(ROWS.date, excelDate(d.date), 'dd.mm.yyyy').font = { bold: true };
-    set(ROWS.start, excelTime(d.start), 'hh:mm');
-    set(ROWS.end, excelTime(d.end), 'hh:mm');
-    set(ROWS.fueled, d.fueled ? 'ja' : 'nein');
-    set(ROWS.liters, d.fueled ? d.fuelLiters : null, '0.00');
-    set(ROWS.hours, round2(d.workMinutes / 60), '0.00');
-    // Spesen, wenn zwischen Beginn und Ende mindestens die eingestellten Stunden liegen
-    const span = `(${L}${ROWS.end}-${L}${ROWS.start}+(${L}${ROWS.end}<${L}${ROWS.start}))*24`;
-    set(
-      ROWS.allowance,
-      {
-        formula: `IF(${span}>=${INFO_ABS.minHours}-0.001,${INFO_ABS.allowance},0)`,
-        result: qualifiesForAllowance(d, input.allowanceMinHours) ? input.allowanceCents / 100 : 0,
-      },
-      EURO,
-    );
-    for (const r of [ROWS.weekday, ROWS.date]) ws.getCell(r, col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT } };
+    set(ROWS.weekday, WEEKDAYS[wd]).font = { bold: true };
+    set(ROWS.date, excelDate(date), 'dd.mm.yyyy').font = { bold: true };
+    set(ROWS.start, d ? excelTime(d.start) : null, 'hh:mm');
+    set(ROWS.end, d ? excelTime(d.end) : null, 'hh:mm');
+    set(ROWS.cities, d ? d.cities : isVacation ? 'Urlaub' : null);
+    set(ROWS.fueled, d ? (d.fueled ? 'ja' : 'nein') : null);
+    set(ROWS.liters, d?.fueled ? d.fuelLiters : null, '0.00');
+    set(ROWS.hours, d ? round2(d.workMinutes / 60) : null, '0.00');
+    if (d) {
+      // Spesen, wenn zwischen Beginn und Ende mindestens die eingestellten Stunden liegen
+      const span = `(${L}${ROWS.end}-${L}${ROWS.start}+(${L}${ROWS.end}<${L}${ROWS.start}))*24`;
+      set(
+        ROWS.allowance,
+        {
+          formula: `IF(${span}>=${INFO_ABS.minHours}-0.001,${INFO_ABS.allowance},0)`,
+          result: qualifiesForAllowance(d, input.allowanceMinHours) ? input.allowanceCents / 100 : 0,
+        },
+        EURO,
+      );
+    } else set(ROWS.allowance, null, EURO);
+    const headFill = isVacation ? VACATION : wd === 0 || wd === 6 ? WEEKEND : LIGHT;
+    for (const r of [ROWS.weekday, ROWS.date]) ws.getCell(r, col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: headFill } };
+    if (isVacation) ws.getCell(ROWS.cities, col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: VACATION } };
   });
+  ws.getRow(ROWS.cities).height = 30;
 
   // Letzte Spalte: Gesamt
-  const totalCol = 4 + days.length;
+  const totalCol = 4 + dates.length;
   const T = colLetter(totalCol);
   const firstDay = 'D';
   const lastDay = colLetter(totalCol - 1);
-  const anyDay = days.length > 0;
+  const anyDay = dates.length > 0;
   const range = (row: number) => `${firstDay}${row}:${lastDay}${row}`;
   ws.getColumn(totalCol).width = 16;
   const totalHours = round2(days.reduce((s, d) => s + round2(d.workMinutes / 60), 0));
@@ -206,6 +246,7 @@ function addMonthSheet(wb: ExcelJSType.Workbook, input: ExportInput, label: stri
   // Arbeitstage und Lohn unter der Gesamtspalte
   for (const [r, text] of [
     [ROWS.workdays, 'Arbeitstage'],
+    [ROWS.vacation, 'Urlaubstage'],
     [ROWS.wage, 'Lohn (brutto)'],
   ] as const) {
     const c = ws.getCell(r, 3);
@@ -214,7 +255,10 @@ function addMonthSheet(wb: ExcelJSType.Workbook, input: ExportInput, label: stri
     c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BLUE } };
     c.border = border;
   }
-  tcell(ROWS.workdays, anyDay ? { formula: `COUNT(${range(ROWS.date)})`, result: days.length } : 0);
+  tcell(ROWS.workdays, anyDay ? { formula: `COUNTIF(${range(ROWS.hours)},">0")`, result: days.filter((d) => d.workMinutes > 0).length } : 0);
+  const vacInMonth = dates.filter((dt) => vacSet.has(dt) && !byDate.has(dt)).length;
+  tcell(ROWS.vacation, anyDay ? { formula: `COUNTIF(${range(ROWS.cities)},"Urlaub")`, result: vacInMonth } : 0);
+  tcell(ROWS.cities, null);
   tcell(ROWS.wage, { formula: `${T}${ROWS.hours}*${INFO.wage}`, result: round2(totalHours * (input.hourlyWageCents / 100)) }, EURO);
 }
 
@@ -226,7 +270,7 @@ export async function buildWorkbook(input: ExportInput, ExcelJS?: typeof ExcelJS
   wb.calcProperties.fullCalcOnLoad = true;
   const all = summarizeDays(input.work);
   for (const m of monthsInRange(input.from, input.to)) {
-    addMonthSheet(wb, input, m.label, all.filter((d) => d.date >= m.from && d.date <= m.to));
+    addMonthSheet(wb, input, m, all.filter((d) => d.date >= m.from && d.date <= m.to));
   }
   return (await wb.xlsx.writeBuffer()) as ArrayBuffer;
 }
