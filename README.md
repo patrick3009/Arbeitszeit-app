@@ -12,7 +12,7 @@ Web-App (PWA) für das iPhone zum Erfassen von Arbeitszeiten, Städten, Tankvorg
 - Spesen automatisch für Tage, an denen zwischen Arbeitsbeginn und Arbeitsende mindestens 8 Stunden liegen
   (Grenze und Betrag einstellbar, Betrag wird vor dem Export bestätigt)
 - PDF-Spesenabrechnung im Layout der Firmenvorlage (eine Seite pro Woche, So–Sa), Nachname wird vor dem Export abgefragt
-- Excel-Export (.xlsx): ein Blatt pro Monat, Zeile 1 Name und Infos (Stundenlohn, Spesensatz, Urlaub), ab Zeile 4 jeder Tag des Monats eine Zeile, darunter Gesamt, Arbeitstage, Urlaubstage und Bruttolohn
+- Excel-Export (.xlsx): ein Blatt pro Monat, Zeile 1 Name und Monat, ab Zeile 4 jeder Tag eine Zeile (Leerzeile nach jeder Woche), darunter Gesamt und Zusammenfassung mit Arbeitszeit, Arbeitstagen, Urlaub genommen, Resturlaub, Stundenlohn und Bruttolohn
   kann in Excel nachträglich geändert werden
 - Datensicherung als JSON-Datei
 - Funktioniert offline, Daten liegen lokal im Gerät (IndexedDB)
