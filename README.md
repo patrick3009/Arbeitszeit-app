@@ -5,13 +5,14 @@ Web-App (PWA) für das iPhone zum Erfassen von Arbeitszeiten, Städten, Tankvorg
 ## Funktionen
 
 - Arbeitstag eintragen: Datum, Arbeitsbeginn, Arbeitsende, Pause, Städte, getankt ja/nein mit Litern, Notiz
+- Feiertage automatisch nach Bundesland (Einstellung unter „Mehr“ und beim Export), zählen nicht als Urlaub
 - Urlaub: über „+“ → „Urlaub“ Anfang und Ende wählen, Montag bis Freitag werden als Urlaubstage eingetragen
 - Stempeluhr: „Arbeitsbeginn jetzt“ und „Feierabend“
 - Monatsansicht mit Arbeitszeit pro Tag und Monatssumme
 - Spesen automatisch für Tage, an denen zwischen Arbeitsbeginn und Arbeitsende mindestens 8 Stunden liegen
   (Grenze und Betrag einstellbar, Betrag wird vor dem Export bestätigt)
 - PDF-Spesenabrechnung im Layout der Firmenvorlage (eine Seite pro Woche, So–Sa), Nachname wird vor dem Export abgefragt
-- Excel-Export (.xlsx): ein Blatt pro Monat, Spalte A Name und Infos, ab Spalte D ein Tag pro Spalte, am Ende Gesamt mit Arbeitszeit, Arbeitstagen und Bruttolohn (Stundenlohn × Stunden); Stundenlohn und Spesensatz stehen in Spalte A und
+- Excel-Export (.xlsx): ein Blatt pro Monat, Zeile 1 Name und Infos (Stundenlohn, Spesensatz, Urlaub), ab Zeile 4 jeder Tag des Monats eine Zeile, darunter Gesamt, Arbeitstage, Urlaubstage und Bruttolohn
   kann in Excel nachträglich geändert werden
 - Datensicherung als JSON-Datei
 - Funktioniert offline, Daten liegen lokal im Gerät (IndexedDB)

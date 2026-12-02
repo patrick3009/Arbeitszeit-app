@@ -2,6 +2,7 @@
 // Mehrbenutzer-Betrieb wird hier der Abgleich mit dem Server ergänzt.
 import { db } from './db';
 import { listDates, isWeekend } from './calc';
+import { holidayName, type StateCode } from './holidays';
 import { DEFAULT_SETTINGS, type Settings, type VacationDay, type WorkEntry } from './types';
 
 const LOCAL_USER = 'local';
@@ -57,12 +58,12 @@ export async function citySuggestions(): Promise<string[]> {
   return [...set].sort((a, b) => a.localeCompare(b, 'de'));
 }
 
-/** Trägt Urlaub von bis ein. Wochenenden und schon eingetragene Tage werden übersprungen. Gibt die Anzahl neuer Tage zurück. */
-export async function addVacationRange(from: string, to: string): Promise<number> {
+/** Trägt Urlaub von bis ein. Wochenenden, Feiertage und schon eingetragene Tage werden übersprungen. Gibt die Anzahl neuer Tage zurück. */
+export async function addVacationRange(from: string, to: string, state: StateCode | ''): Promise<number> {
   const existing = new Set((await listVacation(from, to)).map((v) => v.date));
   const t = now();
   const days: VacationDay[] = listDates(from, to)
-    .filter((d) => !isWeekend(d) && !existing.has(d))
+    .filter((d) => !isWeekend(d) && !holidayName(d, state) && !existing.has(d))
     .map((date) => ({ id: crypto.randomUUID(), userId: LOCAL_USER, createdAt: t, updatedAt: t, deleted: false, date }));
   await db.vacation.bulkAdd(days);
   return days.length;

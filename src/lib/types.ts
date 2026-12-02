@@ -1,5 +1,6 @@
 // Alle Datensätze tragen userId, updatedAt und deleted, damit später ein
 // Server-Sync für mehrere Nutzer ergänzt werden kann, ohne das Schema zu ändern.
+import type { StateCode } from './holidays';
 
 export interface BaseRecord {
   id: string;
@@ -34,6 +35,7 @@ export interface Settings {
   allowanceCents: number; // Spesen pro Tag
   allowanceMinHours: number; // ab so vielen Stunden (Beginn bis Ende) gibt es Spesen
   vacationDaysPerYear: number; // Urlaubsanspruch pro Jahr
+  state: StateCode | ''; // Bundesland für die Feiertage
 }
 
 export const DEFAULT_SETTINGS: Omit<Settings, 'userId'> = {
@@ -44,4 +46,5 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'userId'> = {
   allowanceCents: 1200,
   allowanceMinHours: 8,
   vacationDaysPerYear: 0,
+  state: '',
 };

@@ -133,3 +133,5 @@ h2 { font-size: 18px; margin: 0 0 12px; }
 @media (prefers-color-scheme: dark) {
   .btn-vacation, .item-vacation { background: #18304a; color: #cfe6fb; border-color: #2a4d70; }
 }
+.item-holiday { background: #fdf0e6; cursor: default; }
+@media (prefers-color-scheme: dark) { .item-holiday { background: #3a2a1c; } }

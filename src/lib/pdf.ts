@@ -4,6 +4,7 @@
 import type { jsPDF as JsPDF } from 'jspdf';
 import { formatDateDE, qualifiesForAllowance, summarizeDays, type DaySummary } from './calc';
 import type { WorkEntry } from './types';
+import { holidayName, type StateCode } from './holidays';
 
 export interface PdfInput {
   lastName: string;
@@ -13,6 +14,7 @@ export interface PdfInput {
   allowanceCents: number;
   allowanceMinHours: number;
   vacationDates?: string[];
+  state?: StateCode | '';
 }
 
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -134,10 +136,12 @@ function drawPage(doc: JsPDF, input: PdfInput, week: string[], days: Map<string,
       doc.text(formatDateDE(date), p(COLS[0] + 4), p(top + 40));
     }
     if (!day) {
-      if (inRange && input.vacationDates?.includes(date)) {
+      const holiday = inRange && holidayName(date, input.state ?? '');
+      const label = holiday ? 'Feiertag' : inRange && input.vacationDates?.includes(date) ? 'Urlaub' : '';
+      if (label) {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(10);
-        doc.text('Urlaub', p(COLS[2] + 6), p(top + 18));
+        doc.text(label, p(COLS[2] + 6), p(top + 18));
       }
       return;
     }

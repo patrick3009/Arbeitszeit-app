@@ -8,6 +8,7 @@ import {
   addVacationRange, addWork, deleteVacation, deleteWork, getRunningWork, getSettings, getWork, listVacation, listWork, updateWork,
 } from '../lib/repo';
 import type { VacationDay, WorkEntry } from '../lib/types';
+import { holidayName } from '../lib/holidays';
 import { CityInput } from './CityInput';
 import { MonthPicker, currentYM, type YM } from './MonthPicker';
 import { Sheet } from './Sheet';
@@ -77,7 +78,9 @@ function WorkForm({ entry, onClose }: { entry?: WorkEntry; onClose: () => void }
   const [vacFrom, setVacFrom] = useState(date);
   const [vacTo, setVacTo] = useState(date);
   const [vacMsg, setVacMsg] = useState('');
-  const vacDays = vacFrom && vacTo && vacFrom <= vacTo ? listDates(vacFrom, vacTo).filter((d) => !isWeekend(d)).length : 0;
+  const settings = useLiveQuery(getSettings, []);
+  const state = settings?.state ?? '';
+  const vacDays = vacFrom && vacTo && vacFrom <= vacTo ? listDates(vacFrom, vacTo).filter((d) => !isWeekend(d) && !holidayName(d, state)).length : 0;
   const breakMinutes = Math.max(0, parseInt(brk, 10) || 0);
   const preview = end ? workMinutes({ start, end, breakMinutes }) : null;
 
@@ -98,7 +101,7 @@ function WorkForm({ entry, onClose }: { entry?: WorkEntry; onClose: () => void }
       setVacMsg('Bitte Anfang und Ende prüfen.');
       return;
     }
-    await addVacationRange(vacFrom, vacTo);
+    await addVacationRange(vacFrom, vacTo, state);
     onClose();
   }
 
@@ -116,7 +119,7 @@ function WorkForm({ entry, onClose }: { entry?: WorkEntry; onClose: () => void }
               <input type="date" value={vacTo} min={vacFrom} onChange={(e) => setVacTo(e.target.value)} />
             </label>
           </div>
-          <p className="hint">{vacDays} Urlaubstag{vacDays === 1 ? '' : 'e'} (Samstag und Sonntag zählen nicht)</p>
+          <p className="hint">{vacDays} Urlaubstag{vacDays === 1 ? '' : 'e'} (Wochenenden und Feiertage zählen nicht{state ? '' : ', Bundesland unter „Mehr“ einstellen'})</p>
           {vacMsg && <p className="error">{vacMsg}</p>}
           <div className="actions">
             <button type="button" className="btn btn-secondary" onClick={() => setVacation(false)}>Zurück</button>
@@ -206,7 +209,12 @@ export function WorkTab() {
   const [editing, setEditing] = useState<WorkEntry | 'new' | null>(null);
 
   const days = summarizeDays(entries);
-  const dates = [...new Set([...days.map((d) => d.date), ...vacation.map((v) => v.date)])].sort().reverse();
+  const state = settings?.state ?? '';
+  const holidays = new Map(listDates(from, to).flatMap((dt) => {
+    const n = holidayName(dt, state);
+    return n ? [[dt, n] as const] : [];
+  }));
+  const dates = [...new Set([...days.map((d) => d.date), ...vacation.map((v) => v.date), ...holidays.keys()])].sort().reverse();
   const dayByDate = new Map(days.map((d) => [d.date, d]));
   const vacByDate = new Map(vacation.map((v) => [v.date, v]));
   const running = entries.filter((e) => !e.end);
@@ -233,7 +241,15 @@ export function WorkTab() {
               <span>{weekdayDE(date)}, {formatDateDE(date)}</span>
               <span>{d ? formatDuration(d.workMinutes) : ''}</span>
             </div>
-            {vac && (
+            {holidays.has(date) && !d && (
+              <div className="item item-holiday">
+                <div>
+                  <div className="item-main">🎉 Feiertag</div>
+                  <div className="item-sub">{holidays.get(date)}</div>
+                </div>
+              </div>
+            )}
+            {vac && !holidays.has(date) && (
               <button
                 className="item item-vacation"
                 onClick={async () => {

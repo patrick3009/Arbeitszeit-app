@@ -6,6 +6,7 @@ import { buildPdf } from '../lib/pdf';
 import { getSettings, listVacation, listWork, saveSettings } from '../lib/repo';
 import { shareOrDownload } from '../lib/share';
 import { currentYM, shiftYM, ymLabel } from './MonthPicker';
+import { StateSelect } from './StateSelect';
 
 type Preset = 'this' | 'last' | 'custom';
 
@@ -60,7 +61,7 @@ export function ExportTab() {
     try {
       await saveSettings({ allowanceCents: rateCents, lastName: name, hourlyWageCents: wageCents, vacationDaysPerYear: vacTotalNum });
       const vacationDates = (vacation ?? []).map((v) => v.date);
-      const common = { from: range.from, to: range.to, work, allowanceCents: rateCents, allowanceMinHours: minH, vacationDates };
+      const common = { from: range.from, to: range.to, work, allowanceCents: rateCents, allowanceMinHours: minH, vacationDates, state: settings.state };
       const res =
         kind === 'xlsx'
           ? await shareOrDownload(await buildWorkbook({ ...common, userName: settings.userName || name, hourlyWageCents: wageCents, vacationDaysPerYear: vacTotalNum }), exportFileName(settings.userName || name, range.from, range.to))
@@ -140,6 +141,9 @@ export function ExportTab() {
           <span>Urlaubstage gesamt pro Jahr (für den Resturlaub)</span>
           <input inputMode="decimal" value={vacTotal ?? ''} onChange={(e) => setVacTotal(e.target.value)} placeholder="z.B. 30" />
         </label>
+        <div style={{ marginTop: 12 }}>
+          <StateSelect />
+        </div>
       </div>
 
       {running > 0 && <p className="hint">Ein noch laufender Tag wird erst nach „Feierabend“ exportiert.</p>}

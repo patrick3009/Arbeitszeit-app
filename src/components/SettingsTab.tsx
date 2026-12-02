@@ -3,6 +3,7 @@ import { createBackup, restoreBackup } from '../lib/backup';
 import { parseEuro, parseNumberDE, todayISO } from '../lib/calc';
 import { getSettings, saveSettings } from '../lib/repo';
 import { shareOrDownload } from '../lib/share';
+import { StateSelect } from './StateSelect';
 
 export function SettingsTab() {
   const [loaded, setLoaded] = useState(false);
@@ -71,6 +72,7 @@ export function SettingsTab() {
             <input inputMode="decimal" value={minH} onChange={(e) => setMinH(e.target.value)} />
           </label>
         </div>
+        <StateSelect />
         <button className="btn btn-primary" type="submit">Speichern</button>
         {msg && <p className="hint">{msg}</p>}
       </form>
