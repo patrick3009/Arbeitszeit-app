@@ -6,7 +6,8 @@ export async function shareOrDownload(data: ArrayBuffer | Blob, fileName: string
   const file = new File([blob], fileName, { type: mime });
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: fileName });
+      // Nur die Datei teilen: ein zusätzlicher Titel wird auf dem iPhone sonst als eigenes Textdokument mitgeschickt.
+      await navigator.share({ files: [file] });
       return 'shared';
     } catch (e) {
       if ((e as Error).name === 'AbortError') return 'cancelled';

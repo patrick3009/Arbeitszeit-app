@@ -103,7 +103,7 @@ function drawPage(doc: JsPDF, input: PdfInput, week: string[], days: Map<string,
   // In der Gesamtzeile gibt es keine Trennlinie zwischen Spalte 1 und 2
   doc.setDrawColor(255);
   doc.setLineWidth(1.2);
-  doc.line(p(COLS[1]), p(HEAD_BOTTOM + ROW_H * 7) + 0.8, p(COLS[1]), p(bottom) - 0.8);
+  doc.line(p(COLS[1]), p(HEAD_BOTTOM + ROW_H * 7) + 1.5, p(COLS[1]), p(bottom) - 1.5);
   doc.setDrawColor(0);
 
   // Spaltenköpfe
@@ -150,7 +150,7 @@ function drawPage(doc: JsPDF, input: PdfInput, week: string[], days: Map<string,
       total += rate;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(11);
-      doc.text(euro(rate), p(COLS[4] - 6), p(top + 40), { align: 'right' });
+      doc.text(euro(rate), p((COLS[3] + COLS[4]) / 2), p(top + 39), { align: 'center' });
     }
   });
 
@@ -161,7 +161,7 @@ function drawPage(doc: JsPDF, input: PdfInput, week: string[], days: Map<string,
   doc.text('Gesamtbetrag', p(COLS[0] + 4), p(totalTop + 31));
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
-  doc.text(euro(total), p(COLS[4] - 6), p(totalTop + 26), { align: 'right' });
+  doc.text(euro(total), p((COLS[3] + COLS[4]) / 2), p(totalTop + 24), { align: 'center' });
 
   // Fußtext
   doc.setFont('helvetica', 'normal');
