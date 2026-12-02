@@ -8,6 +8,7 @@ export function SettingsTab() {
   const [loaded, setLoaded] = useState(false);
   const [name, setName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [wage, setWage] = useState('');
   const [rate, setRate] = useState('');
   const [minH, setMinH] = useState('');
   const [msg, setMsg] = useState('');
@@ -16,6 +17,7 @@ export function SettingsTab() {
     getSettings().then((s) => {
       setName(s.userName);
       setLastName(s.lastName);
+      setWage(s.hourlyWageCents ? (s.hourlyWageCents / 100).toFixed(2).replace('.', ',') : '');
       setRate((s.allowanceCents / 100).toFixed(2).replace('.', ','));
       setMinH(String(s.allowanceMinHours).replace('.', ','));
       setLoaded(true);
@@ -27,11 +29,12 @@ export function SettingsTab() {
     e.preventDefault();
     const cents = parseEuro(rate);
     const hours = parseNumberDE(minH);
-    if (cents === null || hours === null) {
+    const wageCents = wage.trim() === '' ? 0 : parseEuro(wage);
+    if (cents === null || hours === null || wageCents === null) {
       setMsg('Bitte gültige Zahlen eingeben.');
       return;
     }
-    await saveSettings({ userName: name.trim(), lastName: lastName.trim(), allowanceCents: cents, allowanceMinHours: hours });
+    await saveSettings({ userName: name.trim(), lastName: lastName.trim(), hourlyWageCents: wageCents, allowanceCents: cents, allowanceMinHours: hours });
     setMsg('Gespeichert.');
   }
 
@@ -46,6 +49,10 @@ export function SettingsTab() {
         <label className="field">
           <span>Nachname (für die PDF-Spesenabrechnung)</span>
           <input value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" />
+        </label>
+        <label className="field">
+          <span>Stundenlohn brutto (€)</span>
+          <input inputMode="decimal" value={wage} onChange={(e) => setWage(e.target.value)} placeholder="z.B. 18,50" />
         </label>
         <div className="row">
           <label className="field">

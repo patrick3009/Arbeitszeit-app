@@ -20,10 +20,13 @@ export function ExportTab() {
   const settings = useLiveQuery(getSettings, []);
   const [rate, setRate] = useState('');
   const [lastName, setLastName] = useState<string | null>(null);
+  const [wage, setWage] = useState<string | null>(null);
   useEffect(() => {
     if (settings && rate === '') setRate((settings.allowanceCents / 100).toFixed(2).replace('.', ','));
     if (settings && lastName === null) setLastName(settings.lastName);
-  }, [settings, rate, lastName]);
+    if (settings && wage === null) setWage(settings.hourlyWageCents ? (settings.hourlyWageCents / 100).toFixed(2).replace('.', ',') : '');
+  }, [settings, rate, lastName, wage]);
+  const wageCents = (wage ?? '').trim() === '' ? 0 : parseEuro(wage ?? '');
 
   const work = useLiveQuery(() => listWork(range.from, range.to), [range.from, range.to]);
   const days = work ? summarizeDays(work) : [];
@@ -39,14 +42,18 @@ export function ExportTab() {
       setStatus('Bitte zuerst deinen Nachnamen eintragen.');
       return;
     }
+    if (wageCents === null) {
+      setStatus('Bitte einen gültigen Stundenlohn eingeben, z.B. 18,50.');
+      return;
+    }
     setBusy(true);
     setStatus('');
     try {
-      await saveSettings({ allowanceCents: rateCents, lastName: name });
+      await saveSettings({ allowanceCents: rateCents, lastName: name, hourlyWageCents: wageCents });
       const common = { from: range.from, to: range.to, work, allowanceCents: rateCents, allowanceMinHours: minH };
       const res =
         kind === 'xlsx'
-          ? await shareOrDownload(await buildWorkbook({ ...common, userName: settings.userName || name }), exportFileName(settings.userName || name, range.from, range.to))
+          ? await shareOrDownload(await buildWorkbook({ ...common, userName: settings.userName || name, hourlyWageCents: wageCents }), exportFileName(settings.userName || name, range.from, range.to))
           : await shareOrDownload(await buildPdf({ ...common, lastName: name }), exportFileName(name, range.from, range.to, 'pdf').replace('Arbeitszeit_Spesen', 'Spesenabrechnung'), 'application/pdf');
       const label = kind === 'xlsx' ? 'Excel-Datei' : 'PDF';
       setStatus(res === 'downloaded' ? `${label} wurde heruntergeladen.` : res === 'shared' ? `${label} geteilt.` : '');
@@ -114,6 +121,10 @@ export function ExportTab() {
         <label className="field">
           <span>Nachname (steht oben auf der Spesenabrechnung)</span>
           <input value={lastName ?? ''} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" />
+        </label>
+        <label className="field" style={{ marginTop: 12 }}>
+          <span>Stundenlohn brutto in € (für den Lohn in der Excel-Datei)</span>
+          <input inputMode="decimal" value={wage ?? ''} onChange={(e) => setWage(e.target.value)} placeholder="z.B. 18,50" />
         </label>
       </div>
 

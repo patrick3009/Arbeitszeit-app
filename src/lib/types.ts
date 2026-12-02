@@ -25,6 +25,7 @@ export interface Settings {
   userId: string;
   userName: string;
   lastName: string; // Nachname für die PDF-Spesenabrechnung
+  hourlyWageCents: number; // Stundenlohn brutto, für den Lohn im Excel-Export
   allowanceCents: number; // Spesen pro Tag
   allowanceMinHours: number; // ab so vielen Stunden (Beginn bis Ende) gibt es Spesen
 }
@@ -33,6 +34,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'userId'> = {
   id: 'settings',
   userName: '',
   lastName: '',
+  hourlyWageCents: 0,
   allowanceCents: 1200,
   allowanceMinHours: 8,
 };
