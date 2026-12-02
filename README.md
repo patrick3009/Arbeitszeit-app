@@ -1,32 +1,37 @@
-# React + TypeScript + Vite
+# Arbeitszeit & Spesen
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Web-App (PWA) für das iPhone zum Erfassen von Arbeitszeiten, Städten, Tankvorgängen und Spesen, mit Export als Excel-Datei.
 
-Currently, two official plugins are available:
+## Funktionen
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Arbeitstag eintragen: Datum, Arbeitsbeginn, Arbeitsende, Pause, Städte, getankt ja/nein mit Litern, Notiz
+- Stempeluhr: „Arbeitsbeginn jetzt“ und „Feierabend“
+- Monatsansicht mit Arbeitszeit pro Tag und Monatssumme
+- Spesen automatisch für Tage, an denen zwischen Arbeitsbeginn und Arbeitsende mindestens 8 Stunden liegen
+  (Grenze und Betrag einstellbar, Betrag wird vor dem Export bestätigt)
+- Excel-Export (.xlsx) mit Blättern „Übersicht“ und „Arbeitszeit“; der Spesensatz steht in der Übersicht und
+  kann in Excel nachträglich geändert werden
+- Datensicherung als JSON-Datei
+- Funktioniert offline, Daten liegen lokal im Gerät (IndexedDB)
 
-## React Compiler
+## Auf dem iPhone installieren
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Seite in Safari öffnen → Teilen → „Zum Home-Bildschirm“.
 
-## Expanding the Oxlint configuration
+## Entwicklung
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev      # Entwicklungsserver
+npm test         # Tests
+npm run build    # Produktions-Build nach dist/
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Aufbau
+
+- `src/lib/types.ts` Datenmodell (mit `userId`, `updatedAt`, `deleted` für späteren Mehrbenutzer-Sync)
+- `src/lib/repo.ts` einziger Datenzugriff; hier wird später der Server-Abgleich ergänzt
+- `src/lib/calc.ts` Zeit- und Spesenberechnung
+- `src/lib/export.ts` Excel-Export
+- `src/components/` Oberfläche
+- `public/sw.js` Offline-Cache
