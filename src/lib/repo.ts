@@ -77,3 +77,12 @@ export async function listVacation(from: string, to: string): Promise<VacationDa
   const rows = await db.vacation.where('date').between(from, to, true, true).toArray();
   return rows.filter((r) => !r.deleted).sort((a, b) => a.date.localeCompare(b.date));
 }
+
+/** Löscht alle Arbeits- und Urlaubstage endgültig, auf Wunsch auch die Einstellungen. */
+export async function deleteAllData(alsoSettings: boolean) {
+  await db.transaction('rw', [db.work, db.vacation, db.settings], async () => {
+    await db.work.clear();
+    await db.vacation.clear();
+    if (alsoSettings) await db.settings.clear();
+  });
+}

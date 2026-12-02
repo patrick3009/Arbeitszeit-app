@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { createBackup, restoreBackup } from '../lib/backup';
 import { parseEuro, parseNumberDE, todayISO } from '../lib/calc';
-import { getSettings, saveSettings } from '../lib/repo';
+import { deleteAllData, getSettings, saveSettings } from '../lib/repo';
 import { shareOrDownload } from '../lib/share';
+import { Sheet } from './Sheet';
 import { StateSelect } from './StateSelect';
 
 export function SettingsTab() {
@@ -14,6 +15,7 @@ export function SettingsTab() {
   const [rate, setRate] = useState('');
   const [minH, setMinH] = useState('');
   const [msg, setMsg] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     getSettings().then((s) => {
@@ -107,6 +109,56 @@ export function SettingsTab() {
           />
         </label>
       </div>
+      <div className="card">
+        <h2>Daten löschen</h2>
+        <p className="hint">Löscht alle Arbeitstage und Urlaubstage auf diesem iPhone, z.B. für ein neues Jahr.</p>
+        <button className="btn btn-danger wide" onClick={() => setConfirmDelete(true)}>Alle Daten löschen</button>
+      </div>
+      {confirmDelete && <DeleteAllSheet onClose={() => setConfirmDelete(false)} onDone={(m) => { setConfirmDelete(false); setMsg(m); }} />}
     </>
+  );
+}
+
+function DeleteAllSheet({ onClose, onDone }: { onClose: () => void; onDone: (msg: string) => void }) {
+  const [backupDone, setBackupDone] = useState(false);
+  const [alsoSettings, setAlsoSettings] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Sheet title="Alle Daten löschen?" onClose={onClose}>
+      <div className="form">
+        <p>Alle Arbeitstage und Urlaubstage werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.</p>
+        <p className="hint">Möchtest du vorher ein Backup erstellen? Mit der Sicherungsdatei kannst du alles später wieder einspielen.</p>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={async () => {
+            const res = await shareOrDownload(await createBackup(), `Arbeitszeit_Sicherung_${todayISO()}.json`, 'application/json');
+            if (res !== 'cancelled') setBackupDone(true);
+          }}
+        >
+          {backupDone ? '✓ Backup erstellt' : 'Vorher Backup erstellen'}
+        </button>
+        <label className="check">
+          <input type="checkbox" checked={alsoSettings} onChange={(e) => setAlsoSettings(e.target.checked)} />
+          <span>Auch Einstellungen löschen (Name, Stundenlohn, Spesensatz …)</span>
+        </label>
+        <div className="actions">
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Abbrechen</button>
+          <button
+            type="button"
+            className="btn btn-danger-solid"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await deleteAllData(alsoSettings);
+              if (alsoSettings) window.location.reload();
+              else onDone('Alle Daten wurden gelöscht.');
+            }}
+          >
+            {backupDone ? 'Jetzt löschen' : 'Ohne Backup löschen'}
+          </button>
+        </div>
+      </div>
+    </Sheet>
   );
 }
