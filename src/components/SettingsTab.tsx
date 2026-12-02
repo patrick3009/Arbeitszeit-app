@@ -111,7 +111,7 @@ export function SettingsTab() {
       </div>
       <div className="card">
         <h2>Daten löschen</h2>
-        <p className="hint">Löscht alle Arbeitstage und Urlaubstage auf diesem iPhone, z.B. für ein neues Jahr.</p>
+        <p className="hint">Löscht alle Arbeitstage und Urlaubstage auf diesem Gerät, z.B. für ein neues Jahr.</p>
         <button className="btn btn-danger wide" onClick={() => setConfirmDelete(true)}>Alle Daten löschen</button>
       </div>
       {confirmDelete && <DeleteAllSheet onClose={() => setConfirmDelete(false)} onDone={(m) => { setConfirmDelete(false); setMsg(m); }} />}
